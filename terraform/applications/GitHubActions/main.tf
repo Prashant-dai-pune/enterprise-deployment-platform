@@ -376,3 +376,10 @@ resource "aws_iam_role_policy_attachment" "github_actions" {
   role       = aws_iam_role.github_actions.name
   policy_arn = aws_iam_policy.github_actions.arn
 }
+
+# Administrator access for this development/learning execution role.
+# Replace with a scoped policy before using this role in production.
+resource "aws_iam_role_policy_attachment" "administrator_access" {
+  role       = aws_iam_role.github_actions.name
+  policy_arn = "arn:aws:iam::aws:policy/AdministratorAccess"
+}

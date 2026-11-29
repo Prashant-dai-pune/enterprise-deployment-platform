@@ -141,6 +141,16 @@ data "aws_iam_policy_document" "github_actions_permissions" {
     ]
   }
 
+  # Broad IAM permissions for this learning environment. This allows the
+  # Terraform execution role to read and manage IAM resources without
+  # repeatedly adding individual IAM API actions as provider refresh requires them.
+  statement {
+    sid       = "ManageIAMBroadly"
+    effect    = "Allow"
+    actions   = ["iam:*"]
+    resources = ["*"]
+  }
+
   statement {
     sid    = "ReadApp1EC2Configuration"
     effect = "Allow"

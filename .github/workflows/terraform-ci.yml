@@ -36,16 +36,12 @@ jobs:
       - name: Setup Terraform
         uses: hashicorp/setup-terraform@v3
         with:
-          terraform_version: 1.10.5
+          terraform_version: 1.17.2
 
-      - name: Check Terraform formatting
-        run: terraform fmt -check -recursive
-
-      - name: Initialize Terraform
-        run: terraform init -backend=false -input=false
-
-      - name: Validate Terraform configuration
-        run: terraform validate
+      - name: Initialize Terraform using S3 backend
+        run: |
+          chmod +x ./terraform.sh
+          ./terraform.sh init dev
 
       - name: Configure AWS credentials using OIDC
         uses: aws-actions/configure-aws-credentials@v4

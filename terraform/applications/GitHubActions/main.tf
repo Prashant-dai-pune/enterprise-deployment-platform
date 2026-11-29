@@ -41,7 +41,7 @@ resource "aws_iam_openid_connect_provider" "github" {
 resource "aws_iam_role" "github_actions" {
   name               = "edp-github-actions-terraform-role"
   assume_role_policy = data.aws_iam_policy_document.github_actions_trust.json
-  description        = "Allows the configured GitHub repository to manage Terraform state through OIDC."
+  description        = "Allows the configured GitHub repository to manage approved EDP Terraform infrastructure through OIDC."
 }
 
 data "aws_iam_policy_document" "github_actions_permissions" {
@@ -74,6 +74,73 @@ data "aws_iam_policy_document" "github_actions_permissions" {
 
   # Describe APIs used by the App1 data sources and provider refresh do not
   # support resource-level authorization.
+  # IAM permissions required for Terraform to refresh and manage the
+  # GitHub OIDC provider, execution role, policy, and role-policy attachment.
+  statement {
+    sid    = "ManageGitHubOIDCProvider"
+    effect = "Allow"
+    actions = [
+      "iam:GetOpenIDConnectProvider",
+      "iam:CreateOpenIDConnectProvider",
+      "iam:DeleteOpenIDConnectProvider",
+      "iam:UpdateOpenIDConnectProviderThumbprint",
+      "iam:AddClientIDToOpenIDConnectProvider",
+      "iam:RemoveClientIDFromOpenIDConnectProvider",
+    ]
+    resources = [
+      "arn:aws:iam::${var.account_id}:oidc-provider/token.actions.githubusercontent.com"
+    ]
+  }
+
+  statement {
+    sid    = "ManageGitHubActionsRole"
+    effect = "Allow"
+    actions = [
+      "iam:GetRole",
+      "iam:CreateRole",
+      "iam:DeleteRole",
+      "iam:UpdateRole",
+      "iam:UpdateAssumeRolePolicy",
+      "iam:ListRoleTags",
+      "iam:TagRole",
+      "iam:UntagRole",
+    ]
+    resources = [
+      "arn:aws:iam::${var.account_id}:role/edp-github-actions-terraform-role"
+    ]
+  }
+
+  statement {
+    sid    = "ManageGitHubActionsPolicy"
+    effect = "Allow"
+    actions = [
+      "iam:GetPolicy",
+      "iam:GetPolicyVersion",
+      "iam:ListPolicyVersions",
+      "iam:CreatePolicy",
+      "iam:DeletePolicy",
+      "iam:CreatePolicyVersion",
+      "iam:DeletePolicyVersion",
+    ]
+    resources = [
+      "arn:aws:iam::${var.account_id}:policy/edp-github-actions-terraform-state"
+    ]
+  }
+
+  statement {
+    sid    = "ManageGitHubActionsRolePolicyAttachment"
+    effect = "Allow"
+    actions = [
+      "iam:ListAttachedRolePolicies",
+      "iam:AttachRolePolicy",
+      "iam:DetachRolePolicy",
+    ]
+    resources = [
+      "arn:aws:iam::${var.account_id}:role/edp-github-actions-terraform-role",
+      "arn:aws:iam::${var.account_id}:policy/edp-github-actions-terraform-state",
+    ]
+  }
+
   statement {
     sid    = "ReadApp1EC2Configuration"
     effect = "Allow"
@@ -291,7 +358,7 @@ data "aws_iam_policy_document" "github_actions_permissions" {
 
 resource "aws_iam_policy" "github_actions" {
   name        = "edp-github-actions-terraform-state"
-  description = "Allows access to the configured Terraform state object and S3 lock file."
+  description = "Allows Terraform state access and scoped management of the GitHub OIDC, execution role, IAM policy, and App1 infrastructure."
   policy      = data.aws_iam_policy_document.github_actions_permissions.json
 }
 

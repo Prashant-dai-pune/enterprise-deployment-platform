@@ -1,5 +1,7 @@
 data "aws_caller_identity" "current" {}
 
+data "aws_region" "current" {}
+
 data "aws_iam_policy_document" "github_actions_trust" {
   statement {
     effect  = "Allow"
@@ -68,6 +70,222 @@ data "aws_iam_policy_document" "github_actions_permissions" {
     effect    = "Allow"
     actions   = ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"]
     resources = ["arn:aws:s3:::${var.state_bucket_name}/${var.state_key}.tflock"]
+  }
+
+  # Describe APIs used by the App1 data sources and provider refresh do not
+  # support resource-level authorization.
+  statement {
+    sid    = "ReadApp1EC2Configuration"
+    effect = "Allow"
+    actions = [
+      "ec2:DescribeImages",
+      "ec2:DescribeVpcs",
+      "ec2:DescribeSubnets",
+      "ec2:DescribeSecurityGroups",
+      "ec2:DescribeLaunchTemplates",
+      "ec2:DescribeLaunchTemplateVersions",
+      "ec2:DescribeTags",
+    ]
+    resources = ["*"]
+  }
+
+  statement {
+    sid    = "ManageApp1SecurityGroups"
+    effect = "Allow"
+    actions = [
+      "ec2:CreateSecurityGroup",
+      "ec2:DeleteSecurityGroup",
+      "ec2:AuthorizeSecurityGroupIngress",
+      "ec2:RevokeSecurityGroupIngress",
+      "ec2:AuthorizeSecurityGroupEgress",
+      "ec2:RevokeSecurityGroupEgress",
+      "ec2:CreateTags",
+      "ec2:DeleteTags",
+    ]
+    resources = ["arn:aws:ec2:${data.aws_region.current.name}:${var.account_id}:security-group/*"]
+
+    condition {
+      test     = "StringEquals"
+      variable = "ec2:ResourceTag/env"
+      values   = ["dev"]
+    }
+
+    condition {
+      test     = "StringEquals"
+      variable = "ec2:ResourceTag/co_name"
+      values   = ["ftech"]
+    }
+
+    condition {
+      test     = "StringEquals"
+      variable = "ec2:ResourceTag/Name"
+      values   = ["ftech-dev-app1-sg", "ftech-dev-app1-alb-sg"]
+    }
+  }
+
+  statement {
+    sid    = "CreateTaggedApp1SecurityGroups"
+    effect = "Allow"
+    actions = [
+      "ec2:CreateSecurityGroup",
+      "ec2:CreateTags",
+    ]
+    resources = ["arn:aws:ec2:${data.aws_region.current.name}:${var.account_id}:security-group/*"]
+
+    condition {
+      test     = "StringEquals"
+      variable = "aws:RequestTag/env"
+      values   = ["dev"]
+    }
+
+    condition {
+      test     = "StringEquals"
+      variable = "aws:RequestTag/co_name"
+      values   = ["ftech"]
+    }
+
+    condition {
+      test     = "StringEquals"
+      variable = "aws:RequestTag/Name"
+      values   = ["ftech-dev-app1-sg", "ftech-dev-app1-alb-sg"]
+    }
+  }
+
+  statement {
+    sid    = "ManageApp1LaunchTemplates"
+    effect = "Allow"
+    actions = [
+      "ec2:CreateLaunchTemplate",
+      "ec2:CreateLaunchTemplateVersion",
+      "ec2:ModifyLaunchTemplate",
+      "ec2:DeleteLaunchTemplate",
+      "ec2:DeleteLaunchTemplateVersions",
+      "ec2:CreateTags",
+      "ec2:DeleteTags",
+    ]
+    resources = ["arn:aws:ec2:${data.aws_region.current.name}:${var.account_id}:launch-template/*"]
+
+    condition {
+      test     = "StringEquals"
+      variable = "ec2:ResourceTag/env"
+      values   = ["dev"]
+    }
+
+    condition {
+      test     = "StringEquals"
+      variable = "ec2:ResourceTag/co_name"
+      values   = ["ftech"]
+    }
+
+    condition {
+      test     = "StringLike"
+      variable = "ec2:ResourceTag/Name"
+      values   = ["ftech-dev-app1-*"]
+    }
+  }
+
+  statement {
+    sid    = "CreateTaggedApp1LaunchTemplates"
+    effect = "Allow"
+    actions = [
+      "ec2:CreateLaunchTemplate",
+      "ec2:CreateTags",
+    ]
+    resources = ["arn:aws:ec2:${data.aws_region.current.name}:${var.account_id}:launch-template/*"]
+
+    condition {
+      test     = "StringEquals"
+      variable = "aws:RequestTag/env"
+      values   = ["dev"]
+    }
+
+    condition {
+      test     = "StringEquals"
+      variable = "aws:RequestTag/co_name"
+      values   = ["ftech"]
+    }
+
+    condition {
+      test     = "StringLike"
+      variable = "aws:RequestTag/Name"
+      values   = ["ftech-dev-app1-*"]
+    }
+  }
+
+  statement {
+    sid    = "ReadApp1LoadBalancingConfiguration"
+    effect = "Allow"
+    actions = [
+      "elasticloadbalancing:DescribeLoadBalancers",
+      "elasticloadbalancing:DescribeListeners",
+      "elasticloadbalancing:DescribeTargetGroups",
+      "elasticloadbalancing:DescribeTags",
+    ]
+    resources = ["*"]
+  }
+
+  statement {
+    sid    = "ManageApp1LoadBalancer"
+    effect = "Allow"
+    actions = [
+      "elasticloadbalancing:CreateLoadBalancer",
+      "elasticloadbalancing:DeleteLoadBalancer",
+      "elasticloadbalancing:ModifyLoadBalancerAttributes",
+      "elasticloadbalancing:AddTags",
+      "elasticloadbalancing:RemoveTags",
+    ]
+    resources = ["arn:aws:elasticloadbalancing:${data.aws_region.current.name}:${var.account_id}:loadbalancer/app/ftech-dev-app1-alb/*"]
+  }
+
+  statement {
+    sid    = "ManageApp1TargetGroup"
+    effect = "Allow"
+    actions = [
+      "elasticloadbalancing:CreateTargetGroup",
+      "elasticloadbalancing:DeleteTargetGroup",
+      "elasticloadbalancing:ModifyTargetGroup",
+      "elasticloadbalancing:ModifyTargetGroupAttributes",
+      "elasticloadbalancing:AddTags",
+      "elasticloadbalancing:RemoveTags",
+    ]
+    resources = ["arn:aws:elasticloadbalancing:${data.aws_region.current.name}:${var.account_id}:targetgroup/ftech-dev-app1-alb-tg/*"]
+  }
+
+  statement {
+    sid       = "ManageApp1Listener"
+    effect    = "Allow"
+    actions   = ["elasticloadbalancing:CreateListener", "elasticloadbalancing:DeleteListener", "elasticloadbalancing:ModifyListener"]
+    resources = [
+      "arn:aws:elasticloadbalancing:${data.aws_region.current.name}:${var.account_id}:listener/app/ftech-dev-app1-alb/*/*",
+      "arn:aws:elasticloadbalancing:${data.aws_region.current.name}:${var.account_id}:loadbalancer/app/ftech-dev-app1-alb/*",
+    ]
+  }
+
+  statement {
+    sid    = "ReadApp1AutoScalingConfiguration"
+    effect = "Allow"
+    actions = [
+      "autoscaling:DescribeAutoScalingGroups",
+      "autoscaling:DescribeTags",
+      "autoscaling:DescribeLaunchConfigurations",
+    ]
+    resources = ["*"]
+  }
+
+  statement {
+    sid    = "ManageApp1AutoScalingGroup"
+    effect = "Allow"
+    actions = [
+      "autoscaling:CreateAutoScalingGroup",
+      "autoscaling:UpdateAutoScalingGroup",
+      "autoscaling:DeleteAutoScalingGroup",
+      "autoscaling:CreateOrUpdateTags",
+      "autoscaling:DeleteTags",
+      "autoscaling:SetDesiredCapacity",
+      "autoscaling:AttachLoadBalancerTargetGroups",
+      "autoscaling:DetachLoadBalancerTargetGroups",
+    ]
+    resources = ["arn:aws:autoscaling:${data.aws_region.current.name}:${var.account_id}:autoScalingGroup:*:autoScalingGroupName/ftech-dev-app1"]
   }
 }
 

@@ -252,9 +252,9 @@ data "aws_iam_policy_document" "github_actions_permissions" {
   }
 
   statement {
-    sid       = "ManageApp1Listener"
-    effect    = "Allow"
-    actions   = ["elasticloadbalancing:CreateListener", "elasticloadbalancing:DeleteListener", "elasticloadbalancing:ModifyListener"]
+    sid     = "ManageApp1Listener"
+    effect  = "Allow"
+    actions = ["elasticloadbalancing:CreateListener", "elasticloadbalancing:DeleteListener", "elasticloadbalancing:ModifyListener"]
     resources = [
       "arn:aws:elasticloadbalancing:${data.aws_region.current.name}:${var.account_id}:listener/app/ftech-dev-app1-alb/*/*",
       "arn:aws:elasticloadbalancing:${data.aws_region.current.name}:${var.account_id}:loadbalancer/app/ftech-dev-app1-alb/*",

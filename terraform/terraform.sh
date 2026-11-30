@@ -56,7 +56,7 @@ init)
 
 plan)
 
-    terraform fmt -recursive
+    terraform fmt -check -recursive
 
     terraform init \
         -input=false \
@@ -66,7 +66,13 @@ plan)
 
     terraform plan \
         -input=false \
-        -var-file="$TFVARS"
+        -var-file="$TFVARS" \
+        -out="$PLAN_FILE"
+
+    terraform show -no-color "$PLAN_FILE" > "${PLAN_FILE}.txt"
+
+    echo "Saved binary plan : $PLAN_FILE"
+    echo "Readable plan     : ${PLAN_FILE}.txt"
 
     ;;
 
@@ -89,7 +95,7 @@ destroy)
     terraform init \
         -input=false \
         -backend-config="$BACKEND_CONFIG"
-        
+
     terraform destroy \
         -input=false \
         -var-file="$TFVARS"

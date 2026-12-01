@@ -70,7 +70,7 @@ plan)
         -out="$PLAN_FILE"
 
     terraform show -no-color "$PLAN_FILE" > "${PLAN_FILE}.txt"
-
+    terraform show -json "$PLAN_FILE" > "${PLAN_FILE}.json"
     echo "Saved binary plan : $PLAN_FILE"
     echo "Readable plan     : ${PLAN_FILE}.txt"
 

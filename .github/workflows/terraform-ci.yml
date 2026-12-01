@@ -1,20 +1,22 @@
-
 name: Terraform CI
-
 
 on:
   pull_request:
     branches:
+      - dev
       - main
     paths:
       - "terraform/**"
+      - "terraform.sh"
       - ".github/workflows/terraform-ci.yml"
 
   push:
     branches:
+      - "feature/**"
       - dev
     paths:
       - "terraform/**"
+      - "terraform.sh"
       - ".github/workflows/terraform-ci.yml"
 
 permissions:
@@ -51,18 +53,26 @@ jobs:
     name: Terraform Plan with AWS OIDC
     runs-on: ubuntu-latest
     needs: terraform-checks
-    if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
+    if: >-
+      (github.event_name == 'pull_request' &&
+       github.event.pull_request.base.ref == 'dev' &&
+       github.event.pull_request.head.repo.full_name == github.repository) ||
+      (github.event_name == 'push' && github.ref == 'refs/heads/dev')
 
     permissions:
       contents: read
       id-token: write
+
+    concurrency:
+      group: terraform-plan-${{ github.ref }}
+      cancel-in-progress: false
 
     defaults:
       run:
         working-directory: terraform
 
     steps:
-      - name: Checkout repository
+      - name: Checkout source
         uses: actions/checkout@v4
 
       - name: Setup Terraform
@@ -79,7 +89,67 @@ jobs:
       - name: Verify AWS identity
         run: aws sts get-caller-identity
 
-      - name: Run Terraform Plan using S3 backend
+      - name: Generate Terraform plan
         run: |
           chmod +x ./terraform.sh
           ./terraform.sh plan dev
+
+      - name: Upload Terraform plan artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: terraform-plan-dev-${{ github.run_id }}
+          path: |
+            terraform/tfplan
+            terraform/tfplan.txt
+          if-no-files-found: error
+          retention-days: 3
+
+  terraform-apply:
+    name: Terraform Apply - Requires Approval
+    runs-on: ubuntu-latest
+    needs: terraform-plan
+    if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
+
+    environment:
+      name: dev
+
+    permissions:
+      contents: read
+      id-token: write
+
+    concurrency:
+      group: terraform-apply-dev
+      cancel-in-progress: false
+
+    defaults:
+      run:
+        working-directory: terraform
+
+    steps:
+      - name: Checkout merged source
+        uses: actions/checkout@v4
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.17.2
+
+      - name: Download plan from this workflow run
+        uses: actions/download-artifact@v4
+        with:
+          name: terraform-plan-dev-${{ github.run_id }}
+          path: terraform
+
+      - name: Configure AWS credentials using OIDC
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::410210732096:role/edp-github-actions-terraform-role
+          aws-region: us-east-1
+
+      - name: Verify AWS identity
+        run: aws sts get-caller-identity
+
+      - name: Apply reviewed Terraform plan
+        run: |
+          chmod +x ./terraform.sh
+          ./terraform.sh apply dev
